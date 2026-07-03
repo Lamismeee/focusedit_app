@@ -1,0 +1,24 @@
+import { Download, ImagePlus, RotateCcw } from 'lucide-react';
+import GlassButton from './GlassButton';
+import GlassCard from './GlassCard';
+
+interface ResultActionsCardProps {
+  hasImage: boolean;
+  hasResult: boolean;
+  onDownload: () => void;
+  onReset: () => void;
+  onAnother: () => void;
+}
+
+export default function ResultActionsCard({ hasImage, hasResult, onDownload, onReset, onAnother }: ResultActionsCardProps) {
+  return (
+    <GlassCard className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div><h2 className="section-title">Ready when you are</h2><p className="section-subtitle mt-1">Download the result or begin a fresh edit.</p></div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <GlassButton icon={Download} variant="primary" disabled={!hasResult} onClick={onDownload}>Download Result</GlassButton>
+        <GlassButton icon={RotateCcw} disabled={!hasImage} onClick={onReset}>Reset Image</GlassButton>
+        <GlassButton icon={ImagePlus} disabled={!hasImage} onClick={onAnother}>Process Another</GlassButton>
+      </div>
+    </GlassCard>
+  );
+}
