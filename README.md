@@ -10,6 +10,8 @@ FocusEdit là website xử lý ảnh chạy hoàn toàn trên máy local. Ngư�
 - Gaussian Blur vùng chọn.
 - Sharpen vùng chọn bằng phép tích chập kernel.
 - Gaussian Blur nền và giữ nguyên vùng chọn.
+- Chụp ảnh trực tiếp bằng webcam của máy, thay thế cho việc tải file lên.
+- Xem trước làm mờ theo thời gian thực ngay trên luồng webcam (client-side, canvas) trước khi chụp.
 - Xem ảnh kết quả, phóng lớn, tải xuống, reset hoặc bắt đầu với ảnh khác.
 - Modal xác nhận, toast trạng thái và xử lý lỗi mạng/API.
 - Responsive trên desktop và mobile.
@@ -48,6 +50,7 @@ focusedit/
 │   └── src/
 │       ├── api/imageApi.ts
 │       ├── components/
+│       │   └── WebcamCaptureModal.tsx
 │       ├── pages/HomePage.tsx
 │       ├── types/image.ts
 │       ├── utils/download.ts
@@ -117,13 +120,25 @@ npm run build
 
 ## 5. Hướng dẫn sử dụng
 
-1. Bấm **Choose Image** hoặc kéo-thả ảnh vào vùng upload.
+1. Bấm **Choose Image** hoặc kéo-thả ảnh vào vùng upload — hoặc bấm **Use Webcam** để chụp ảnh trực tiếp từ camera máy.
 2. Kéo chuột trên ảnh gốc để tạo vùng chọn hình chữ nhật.
 3. Chọn **Blur Selected Area**, **Sharpen Selected Area** hoặc **Blur Background**.
 4. Xác nhận thao tác trong modal.
 5. Xem kết quả và bấm **Download Result**.
 
 **Reset Image** giữ ảnh đã upload nhưng xóa vùng chọn và kết quả. **Process Another** hoặc **Remove Image** xóa toàn bộ trạng thái hiện tại trên giao diện. Các file đã lưu trên backend không tự động bị xóa khi reset.
+
+### Chụp và làm mờ trực tiếp bằng webcam
+
+Bấm **Use Webcam** ở card Upload image (hoặc **Webcam** khi đã có ảnh) để mở modal camera:
+
+1. Trình duyệt xin quyền truy cập camera; cho phép để bắt đầu xem trước luồng video.
+2. Chọn chế độ **Live blur**: **Off**, **Blur Selected** (chỉ làm mờ vùng chọn) hoặc **Blur Background** (làm mờ toàn bộ trừ vùng chọn).
+3. Khi bật một trong hai chế độ blur, kéo chuột trực tiếp trên khung hình để chọn vùng cần giữ nét/làm mờ; hiệu ứng được áp dụng theo thời gian thực ngay trên canvas, không cần gọi backend.
+4. Bấm **Capture Photo** để chụp đúng khung hình đang hiển thị (bao gồm cả hiệu ứng live blur nếu có bật) thành file PNG.
+5. Ảnh chụp được tải lên như một ảnh upload bình thường; từ đó có thể chọn ROI và áp dụng lại Blur/Sharpen/Blur Background qua backend như các ảnh khác.
+
+Live blur trong modal webcam là xử lý phía client bằng Canvas 2D (`ctx.filter = 'blur(...)'`) chỉ để xem trước theo thời gian thực; nó độc lập với thuật toán Gaussian Blur/Sharpen của backend áp dụng cho ảnh sau khi upload.
 
 ## 6. Luồng nghiệp vụ và trạng thái frontend
 
@@ -359,10 +374,16 @@ Lỗi luôn có cấu trúc:
 
 | Component/hàm | Vai trò |
 |---|---|
-| `ImageUploaderCard` | Drag-drop, file picker, thumbnail và thao tác thay/xóa ảnh. |
+| `ImageUploaderCard` | Drag-drop, file picker, nút mở webcam, thumbnail và thao tác thay/xóa ảnh. |
 | `chooseFile(file)` | Kiểm tra MIME và 10 MB trước khi gọi upload. |
 | `handleDrop(event)` | Nhận file từ thao tác kéo-thả. |
 | `formatBytes(bytes)` | Hiển thị dung lượng KB/MB dễ đọc. |
+| `WebcamCaptureModal` | Modal xin quyền camera, hiển thị luồng video, chọn vùng và làm mờ live trên canvas. |
+| `startCamera()` | Gọi `getUserMedia`, gắn stream vào `<video>` và khởi động vòng lặp vẽ khung hình. |
+| `stopCamera()` | Dừng `requestAnimationFrame`, tắt toàn bộ track của stream khi đóng modal. |
+| `drawFrame()` | Vẽ khung hình hiện tại lên canvas; nếu bật live blur, vẽ thêm lớp `blur()` theo ROI đã chọn. |
+| `pointFromEvent(event)` | Quy đổi tọa độ chuột trên canvas thành phần trăm chiều rộng/cao để lưu ROI độc lập với kích thước hiển thị. |
+| `handleCapture()` | Xuất canvas hiện tại (đã có hiệu ứng live blur nếu bật) thành file PNG và trả về qua `onCapture`. |
 | `ImageCropSelector` | Bọc `react-image-crop`, hiển thị và quản lý crop. |
 | `commitCrop(crop, image)` | Quy đổi crop hiển thị thành pixel ảnh gốc. |
 | `OriginalImageCard` | Empty state hoặc ảnh gốc cùng crop selector. |
@@ -396,6 +417,7 @@ Lỗi luôn có cấu trúc:
 - Backend trả đúng HTTP 400, 404, 413 hoặc 500 tùy tình huống.
 - Nếu đổi ROI sau khi xử lý, kết quả cũ bị loại bỏ.
 - Download dùng Blob để thuộc tính filename hoạt động ổn định với URL khác cổng.
+- Nếu người dùng từ chối quyền camera hoặc máy không có webcam, modal webcam hiển thị thông báo lỗi kèm nút **Retry**, không làm crash trang.
 
 ## 14. Lưu ý vận hành
 
@@ -405,6 +427,7 @@ Lỗi luôn có cấu trúc:
 - Muốn dọn dữ liệu, dừng backend rồi xóa các file ảnh trong `backend/uploads` và `backend/results`; giữ file `.gitkeep`.
 - Nếu frontend báo không kết nối được backend, kiểm tra cổng 5000, terminal backend và giá trị `VITE_API_URL`.
 - Nếu cổng bị chiếm, dừng chương trình đang dùng cổng; project được thiết kế cố định cho `5000` và `5173`.
+- Chức năng webcam dùng `navigator.mediaDevices.getUserMedia`, chỉ hoạt động trên ngữ cảnh bảo mật (`localhost` hoặc HTTPS) và trình duyệt hỗ trợ; ảnh chụp từ webcam chỉ tồn tại tạm trên client cho tới khi được upload lên backend.
 
 ## 15. Kết quả kiểm thử bàn giao
 
