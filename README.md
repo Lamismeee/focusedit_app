@@ -11,12 +11,14 @@ FocusEdit là website xử lý ảnh chạy hoàn toàn trên máy local. Ngư�
 - Sharpen vùng chọn bằng phép tích chập kernel.
 - Gaussian Blur nền và giữ nguyên vùng chọn.
 - Chụp ảnh trực tiếp bằng webcam của máy, thay thế cho việc tải file lên.
-- Xem trước làm mờ theo thời gian thực ngay trên luồng webcam (client-side, canvas) trước khi chụp.
+- Quay video trực tiếp từ webcam kèm hiệu ứng blur/sharpen đã áp dụng, tải về dạng `.webm`.
+- Xem trước Blur, Sharpen hoặc Blur Background theo thời gian thực ngay trên luồng webcam (client-side, canvas) trước khi chụp/quay.
+- Tự động nhận diện và theo dõi khuôn mặt (chân dung) bằng mô hình AI chạy ngay trên trình duyệt (TensorFlow.js + BlazeFace): vùng làm mờ/làm nét tự di chuyển theo khuôn mặt, không cần chọn ROI thủ công.
 - Xem ảnh kết quả, phóng lớn, tải xuống, reset hoặc bắt đầu với ảnh khác.
 - Modal xác nhận, toast trạng thái và xử lý lỗi mạng/API.
 - Responsive trên desktop và mobile.
 
-Project không dùng database, tài khoản, cloud, API ngoài hay AI. Ảnh được lưu cục bộ trong `backend/uploads` và `backend/results`.
+Project không dùng database, tài khoản hay cloud. Ảnh và video được xử lý/lưu cục bộ trong `backend/uploads`, `backend/results` hoặc trực tiếp trên trình duyệt (webcam); mô hình nhận diện khuôn mặt (BlazeFace) chạy hoàn toàn ở phía client, không gửi hình ảnh lên máy chủ ngoài.
 
 ## 2. Công nghệ
 
@@ -25,6 +27,7 @@ Project không dùng database, tài khoản, cloud, API ngoài hay AI. Ảnh đ�
 | Backend | Python, Flask, Flask-CORS, OpenCV, NumPy, Pillow, Werkzeug |
 | Frontend | React 18, TypeScript, Vite, Tailwind CSS, Axios |
 | UI | Component phong cách shadcn/ui, lucide-react, react-image-crop |
+| Webcam & AI | `getUserMedia`, Canvas 2D, `MediaRecorder`, TensorFlow.js + `@tensorflow-models/blazeface` (nhận diện khuôn mặt client-side) |
 | Lưu trữ | Thư mục local, không có database |
 
 ## 3. Cấu trúc thư mục
@@ -133,12 +136,15 @@ npm run build
 Bấm **Use Webcam** ở card Upload image (hoặc **Webcam** khi đã có ảnh) để mở modal camera:
 
 1. Trình duyệt xin quyền truy cập camera; cho phép để bắt đầu xem trước luồng video.
-2. Chọn chế độ **Live blur**: **Off**, **Blur Selected** (chỉ làm mờ vùng chọn) hoặc **Blur Background** (làm mờ toàn bộ trừ vùng chọn).
-3. Khi bật một trong hai chế độ blur, kéo chuột trực tiếp trên khung hình để chọn vùng cần giữ nét/làm mờ; hiệu ứng được áp dụng theo thời gian thực ngay trên canvas, không cần gọi backend.
-4. Bấm **Capture Photo** để chụp đúng khung hình đang hiển thị (bao gồm cả hiệu ứng live blur nếu có bật) thành file PNG.
-5. Ảnh chụp được tải lên như một ảnh upload bình thường; từ đó có thể chọn ROI và áp dụng lại Blur/Sharpen/Blur Background qua backend như các ảnh khác.
+2. Chọn **Effect**: **Off**, **Blur**, **Sharpen** hoặc **Blur Background**.
+3. Khi đã chọn một hiệu ứng, chọn tiếp **Apply to**:
+   - **Manual selection**: kéo chuột trực tiếp trên khung hình để chọn vùng chữ nhật cần áp dụng hiệu ứng.
+   - **Follow face (portrait)**: mô hình BlazeFace (TensorFlow.js) tự nhận diện khuôn mặt và cập nhật liên tục vùng áp dụng theo vị trí khuôn mặt trong khung hình — di chuyển đến đâu, hiệu ứng làm mờ/làm nét theo đến đó, không cần chọn ROI thủ công.
+4. Hiệu ứng được áp dụng theo thời gian thực ngay trên canvas (client-side), không cần gọi backend.
+5. Bấm **Capture Photo** để chụp đúng khung hình đang hiển thị (bao gồm hiệu ứng đang bật) thành file PNG, tải lên như một ảnh upload bình thường; từ đó có thể chọn ROI và áp dụng lại Blur/Sharpen/Blur Background qua backend như các ảnh khác.
+6. Bấm **Start Recording** để quay video từ đúng khung hình đang hiển thị (kèm hiệu ứng); bấm **Stop Recording** để dừng, sau đó bấm **Download Video** để tải file `.webm` về máy.
 
-Live blur trong modal webcam là xử lý phía client bằng Canvas 2D (`ctx.filter = 'blur(...)'`) chỉ để xem trước theo thời gian thực; nó độc lập với thuật toán Gaussian Blur/Sharpen của backend áp dụng cho ảnh sau khi upload.
+Effect/target trong modal webcam là xử lý phía client: Blur/Blur Background dùng Canvas 2D (`ctx.filter = 'blur(...)'`), Sharpen dùng phép tích chập kernel thủ công trên `ImageData` (cùng kernel với backend, mục 8.3), còn theo dõi khuôn mặt dùng mô hình BlazeFace chạy bằng TensorFlow.js ngay trên trình duyệt. Toàn bộ xử lý này độc lập với thuật toán Gaussian Blur/Sharpen của backend áp dụng cho ảnh sau khi upload. Quay video dùng `canvas.captureStream()` kết hợp `MediaRecorder`, ghi lại đúng những gì hiển thị trên canvas (không có âm thanh).
 
 ## 6. Luồng nghiệp vụ và trạng thái frontend
 
@@ -378,12 +384,18 @@ Lỗi luôn có cấu trúc:
 | `chooseFile(file)` | Kiểm tra MIME và 10 MB trước khi gọi upload. |
 | `handleDrop(event)` | Nhận file từ thao tác kéo-thả. |
 | `formatBytes(bytes)` | Hiển thị dung lượng KB/MB dễ đọc. |
-| `WebcamCaptureModal` | Modal xin quyền camera, hiển thị luồng video, chọn vùng và làm mờ live trên canvas. |
-| `startCamera()` | Gọi `getUserMedia`, gắn stream vào `<video>` và khởi động vòng lặp vẽ khung hình. |
-| `stopCamera()` | Dừng `requestAnimationFrame`, tắt toàn bộ track của stream khi đóng modal. |
-| `drawFrame()` | Vẽ khung hình hiện tại lên canvas; nếu bật live blur, vẽ thêm lớp `blur()` theo ROI đã chọn. |
-| `pointFromEvent(event)` | Quy đổi tọa độ chuột trên canvas thành phần trăm chiều rộng/cao để lưu ROI độc lập với kích thước hiển thị. |
-| `handleCapture()` | Xuất canvas hiện tại (đã có hiệu ứng live blur nếu bật) thành file PNG và trả về qua `onCapture`. |
+| `WebcamCaptureModal` | Modal xin quyền camera, chọn hiệu ứng/vùng áp dụng (thủ công hoặc theo khuôn mặt), chụp ảnh và quay video live trên canvas. |
+| `startCamera()` | Gọi `getUserMedia`, gắn stream vào `<video>`, khởi động vòng lặp vẽ khung hình và vòng lặp nhận diện khuôn mặt. |
+| `stopCamera()` | Dừng `requestAnimationFrame` và vòng lặp nhận diện, tắt toàn bộ track của stream khi đóng modal. |
+| `drawFrame()` | Vẽ khung hình hiện tại lên canvas; nếu có hiệu ứng, gọi `applyEffect` với vùng thủ công hoặc vùng khuôn mặt đang theo dõi. |
+| `applyEffect(ctx, video, canvas, effect, region)` | Áp dụng Blur (`ctx.filter`, có clip theo vùng), Blur Background (blur toàn khung rồi vẽ lại vùng gốc) hoặc Sharpen (`sharpenRegion`) lên đúng vùng được chọn. |
+| `sharpenRegion(ctx, canvas, region)` | Đọc `ImageData` của vùng, tích chập kernel sharpen (giống mục 8.3) thủ công theo từng pixel rồi ghi lại bằng `putImageData`. |
+| `loadFaceModel()` | Dynamic-import TensorFlow.js và `@tensorflow-models/blazeface` (chỉ tải khi người dùng chọn theo dõi khuôn mặt) rồi khởi tạo model. |
+| `runFaceDetectionLoop()` | Vòng lặp bất đồng bộ gọi `model.estimateFaces` mỗi ~150 ms, cập nhật vùng khuôn mặt (có đệm biên) hoặc xóa vùng khi không thấy mặt. |
+| `pointFromEvent(event)` | Quy đổi tọa độ chuột trên canvas thành phần trăm chiều rộng/cao để lưu ROI thủ công độc lập với kích thước hiển thị. |
+| `handleCapture()` | Xuất canvas hiện tại (đã có hiệu ứng đang bật) thành file PNG và trả về qua `onCapture`. |
+| `startRecording()` / `stopRecording()` | Dùng `canvas.captureStream(30)` và `MediaRecorder` để quay lại đúng nội dung canvas (đã có hiệu ứng) thành video WebM. |
+| `handleDownloadRecording()` | Tạo link tải file WebM đã quay từ Blob URL. |
 | `ImageCropSelector` | Bọc `react-image-crop`, hiển thị và quản lý crop. |
 | `commitCrop(crop, image)` | Quy đổi crop hiển thị thành pixel ảnh gốc. |
 | `OriginalImageCard` | Empty state hoặc ảnh gốc cùng crop selector. |
@@ -427,7 +439,9 @@ Lỗi luôn có cấu trúc:
 - Muốn dọn dữ liệu, dừng backend rồi xóa các file ảnh trong `backend/uploads` và `backend/results`; giữ file `.gitkeep`.
 - Nếu frontend báo không kết nối được backend, kiểm tra cổng 5000, terminal backend và giá trị `VITE_API_URL`.
 - Nếu cổng bị chiếm, dừng chương trình đang dùng cổng; project được thiết kế cố định cho `5000` và `5173`.
-- Chức năng webcam dùng `navigator.mediaDevices.getUserMedia`, chỉ hoạt động trên ngữ cảnh bảo mật (`localhost` hoặc HTTPS) và trình duyệt hỗ trợ; ảnh chụp từ webcam chỉ tồn tại tạm trên client cho tới khi được upload lên backend.
+- Chức năng webcam dùng `navigator.mediaDevices.getUserMedia`, chỉ hoạt động trên ngữ cảnh bảo mật (`localhost` hoặc HTTPS) và trình duyệt hỗ trợ; ảnh/video từ webcam chỉ tồn tại tạm trên client cho tới khi upload (ảnh) hoặc tải xuống thủ công (video).
+- Chế độ **Follow face** tải mô hình BlazeFace (TensorFlow.js) qua CDN khi dùng lần đầu trong phiên, nên cần kết nối internet; mô hình được code-split (dynamic import) nên không làm nặng lần tải trang đầu tiên nếu không dùng tính năng này.
+- Quay video dùng `canvas.captureStream()` nên chỉ ghi lại đúng nội dung hiển thị trên canvas (không có âm thanh); file tải về ở định dạng `.webm`.
 
 ## 15. Kết quả kiểm thử bàn giao
 
