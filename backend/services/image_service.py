@@ -34,7 +34,7 @@ def blur_region(image: np.ndarray, region: Region) -> np.ndarray:
     x, y, width, height = region
     result = image.copy()
     roi = image[y : y + height, x : x + width]
-    result[y : y + height, x : x + width] = cv2.GaussianBlur(roi, (25, 25), 0)
+    result[y : y + height, x : x + width] = cv2.GaussianBlur(roi, (51, 51), 0)
     return result
 
 

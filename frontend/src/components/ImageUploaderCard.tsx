@@ -1,9 +1,10 @@
 import { useRef, useState, type DragEvent } from 'react';
-import { FileImage, ImagePlus, Trash2, UploadCloud } from 'lucide-react';
+import { Camera, FileImage, ImagePlus, Trash2, UploadCloud } from 'lucide-react';
 import type { UploadedImage } from '../types/image';
 import GlassButton from './GlassButton';
 import GlassCard from './GlassCard';
 import LoadingOverlay from './LoadingOverlay';
+import WebcamCaptureModal from './WebcamCaptureModal';
 
 interface ImageUploaderCardProps {
   image: UploadedImage | null;
@@ -19,6 +20,7 @@ const VALID_TYPES = ['image/jpeg', 'image/png'];
 export default function ImageUploaderCard({ image, isUploading, onUpload, onRemove, onInvalid }: ImageUploaderCardProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isWebcamOpen, setIsWebcamOpen] = useState(false);
 
   const chooseFile = (file?: File) => {
     if (!file) return;
@@ -75,7 +77,19 @@ export default function ImageUploaderCard({ image, isUploading, onUpload, onRemo
             <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300/20 to-violet-400/20 text-cyan-200 transition group-hover:scale-105"><UploadCloud size={23} /></span>
             <p className="font-medium text-slate-100">Drop your image here</p>
             <p className="my-2 text-xs text-slate-500">or</p>
-            <GlassButton variant="primary" icon={ImagePlus} type="button">Choose Image</GlassButton>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <GlassButton variant="primary" icon={ImagePlus} type="button">Choose Image</GlassButton>
+              <GlassButton
+                icon={Camera}
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setIsWebcamOpen(true);
+                }}
+              >
+                Use Webcam
+              </GlassButton>
+            </div>
           </div>
         </div>
       ) : (
@@ -87,10 +101,19 @@ export default function ImageUploaderCard({ image, isUploading, onUpload, onRemo
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <GlassButton icon={ImagePlus} onClick={() => inputRef.current?.click()}>Change</GlassButton>
+            <GlassButton icon={Camera} onClick={() => setIsWebcamOpen(true)}>Webcam</GlassButton>
             <GlassButton icon={Trash2} variant="danger" onClick={onRemove}>Remove</GlassButton>
           </div>
         </div>
       )}
+      <WebcamCaptureModal
+        open={isWebcamOpen}
+        onClose={() => setIsWebcamOpen(false)}
+        onCapture={(file) => {
+          setIsWebcamOpen(false);
+          onUpload(file);
+        }}
+      />
     </GlassCard>
   );
 }
