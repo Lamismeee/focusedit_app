@@ -27,7 +27,7 @@ export interface ToastState {
   type: 'success' | 'error' | 'info';
 }
 
-export type ToolType = 'blur' | 'sharpen' | 'background';
+export type ToolType = 'blur' | 'sharpen' | 'mosaic' | 'background';
 
 export type ModalType =
   | 'help'
@@ -36,7 +36,10 @@ export type ModalType =
   | 'clear'
   | 'blur'
   | 'sharpen'
+  | 'mosaic'
   | 'background'
+  | 'originalFullscreen'
+  | 'processedFullscreen'
   | 'another'
   | 'preview'
   | null;

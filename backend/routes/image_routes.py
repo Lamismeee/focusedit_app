@@ -8,6 +8,7 @@ from services.image_service import (
     blur_background,
     blur_region,
     build_result_filename,
+    mosaic_region,
     read_image,
     save_image,
     sharpen_region,
@@ -59,6 +60,11 @@ def blur_selected_region():
 @image_routes.post("/api/images/sharpen-region")
 def sharpen_selected_region():
     return process_request("sharpen", "Đã làm nét vùng chọn", sharpen_region)
+
+
+@image_routes.post("/api/images/mosaic-region")
+def mosaic_selected_region():
+    return process_request("mosaic", "Đã mosaic vùng chọn", mosaic_region)
 
 
 @image_routes.post("/api/images/blur-background")

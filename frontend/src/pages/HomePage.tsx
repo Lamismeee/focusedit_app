@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
-import { blurBackground, blurRegion, getApiErrorMessage, sharpenRegion, uploadImage } from '../api/imageApi';
+import { blurBackground, blurRegion, getApiErrorMessage, mosaicRegion, sharpenRegion, uploadImage } from '../api/imageApi';
 import ErrorAlert from '../components/ErrorAlert';
 import Footer from '../components/Footer';
+import FullscreenImageModal from '../components/FullscreenImageModal';
 import GlassHeader from '../components/GlassHeader';
 import ImageUploaderCard from '../components/ImageUploaderCard';
 import LiquidBackground from '../components/LiquidBackground';
@@ -85,7 +86,14 @@ export default function HomePage() {
     setError(null);
     const payload = { filename: uploadedImage.filename, ...selectedRegion };
     try {
-      const processor = tool === 'blur' ? blurRegion : tool === 'sharpen' ? sharpenRegion : blurBackground;
+      const processor =
+        tool === 'blur'
+          ? blurRegion
+          : tool === 'sharpen'
+            ? sharpenRegion
+            : tool === 'mosaic'
+              ? mosaicRegion
+              : blurBackground;
       const result = await processor(payload);
       setProcessedImage(result);
       setToast({ type: 'success', message: 'Xử lý ảnh thành công' });
@@ -141,10 +149,10 @@ export default function HomePage() {
         <ImageUploaderCard image={uploadedImage} isUploading={isUploading} onUpload={handleUpload} onRemove={() => setActiveModal('remove')} onInvalid={handleInvalidFile} />
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <div>
-            <OriginalImageCard image={uploadedImage} selectedRegion={selectedRegion} onRegionChange={(region) => { setSelectedRegion(region); setProcessedImage(null); setError(null); }} />
+            <OriginalImageCard image={uploadedImage} selectedRegion={selectedRegion} onFullscreen={() => setActiveModal('originalFullscreen')} onRegionChange={(region) => { setSelectedRegion(region); setProcessedImage(null); setError(null); }} />
             <SelectedRegionInfoCard region={selectedRegion} onClear={() => setActiveModal('clear')} />
           </div>
-          <ProcessedImageCard image={processedImage} isProcessing={isProcessing} onPreview={() => setActiveModal('preview')} onDownload={handleDownload} />
+          <ProcessedImageCard image={processedImage} isProcessing={isProcessing} onPreview={() => setActiveModal('processedFullscreen')} onDownload={handleDownload} />
         </div>
         <ProcessingToolsCard disabled={!uploadedImage || !selectedRegion || isProcessing} processingTool={processingTool} onTool={askForTool} />
         <ResultActionsCard hasImage={Boolean(uploadedImage)} hasResult={Boolean(processedImage)} onDownload={handleDownload} onReset={() => setActiveModal('reset')} onAnother={() => setActiveModal('another')} />
@@ -164,11 +172,14 @@ export default function HomePage() {
       <Modal open={activeModal === 'clear'} title="Xoá vùng đã chọn?" description="Bạn có thể chọn vùng khác sau khi xoá vùng này." confirmLabel="Xoá" onClose={closeModal} onConfirm={clearSelection} />
       <Modal open={activeModal === 'blur'} title="Làm mờ vùng đã chọn?" description="Chỉ vùng đã chọn sẽ bị làm mờ. Phần còn lại của ảnh sẽ giữ nguyên." confirmLabel="Áp dụng làm mờ" onClose={closeModal} onConfirm={() => processImage('blur')} />
       <Modal open={activeModal === 'sharpen'} title="Làm nét vùng đã chọn?" description="Vùng đã chọn sẽ rõ nét hơn trong khi phần còn lại của ảnh giữ nguyên." confirmLabel="Áp dụng làm nét" onClose={closeModal} onConfirm={() => processImage('sharpen')} />
+      <Modal open={activeModal === 'mosaic'} title="Mosaic vùng đã chọn?" description="Chỉ vùng đã chọn sẽ được chuyển thành các ô pixel. Phần còn lại của ảnh giữ nguyên." confirmLabel="Áp dụng mosaic" onClose={closeModal} onConfirm={() => processImage('mosaic')} />
       <Modal open={activeModal === 'background'} title="Làm mờ nền?" description="Vùng đã chọn sẽ giữ rõ nét, trong khi phần nền xung quanh sẽ bị làm mờ." confirmLabel="Áp dụng làm mờ nền" onClose={closeModal} onConfirm={() => processImage('background')} />
       <Modal open={activeModal === 'another'} title="Bắt đầu với ảnh khác?" description="Thao tác này sẽ xoá ảnh hiện tại, vùng đã chọn và kết quả đã xử lý." confirmLabel="Bắt đầu mới" confirmVariant="danger" onClose={closeModal} onConfirm={clearEverything} />
       <Modal open={activeModal === 'preview'} title="Xem trước ảnh đã xử lý" cancelLabel="Đóng" confirmLabel="Tải kết quả" onClose={closeModal} onConfirm={handleDownload}>
         {processedImage ? <img src={processedImage.resultUrl} alt="Xem trước ảnh đã xử lý cỡ lớn" className="max-h-[65vh] w-full rounded-2xl border border-white/10 bg-slate-950/40 object-contain" /> : <div className="grid min-h-48 place-items-center text-slate-400"><ImageIcon size={32} /></div>}
       </Modal>
+      <FullscreenImageModal open={activeModal === 'originalFullscreen'} imageUrl={uploadedImage?.imageUrl} alt="Ảnh gốc toàn màn hình" onClose={closeModal} />
+      <FullscreenImageModal open={activeModal === 'processedFullscreen'} imageUrl={processedImage?.resultUrl} alt="Ảnh đã xử lý toàn màn hình" onClose={closeModal} onDownload={handleDownload} />
     </LiquidBackground>
   );
 }

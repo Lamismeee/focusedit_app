@@ -48,6 +48,23 @@ def sharpen_region(image: np.ndarray, region: Region) -> np.ndarray:
     return result
 
 
+def mosaic_region(image: np.ndarray, region: Region) -> np.ndarray:
+    """Pixelate the selected ROI by resizing down, then back with nearest-neighbor."""
+    x, y, width, height = region
+    result = image.copy()
+    roi = image[y : y + height, x : x + width]
+    scale = 18
+    small_width = max(1, width // scale)
+    small_height = max(1, height // scale)
+    small = cv2.resize(roi, (small_width, small_height), interpolation=cv2.INTER_LINEAR)
+    result[y : y + height, x : x + width] = cv2.resize(
+        small,
+        (width, height),
+        interpolation=cv2.INTER_NEAREST,
+    )
+    return result
+
+
 def blur_background(image: np.ndarray, region: Region) -> np.ndarray:
     """Blur the full image, then restore the original selected ROI."""
     x, y, width, height = region

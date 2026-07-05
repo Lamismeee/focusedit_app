@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, CircleDot, Download, RefreshCw, Square, X } from 'lucide-react';
+import { Camera, CircleDot, Download, Expand, Minimize2, RefreshCw, Square, X } from 'lucide-react';
 import type { BlazeFaceModel } from '@tensorflow-models/blazeface';
 import GlassButton from './GlassButton';
 
@@ -30,8 +30,33 @@ interface RoiPercent {
   height: number;
 }
 
+interface TrackedFace {
+  box: PixelRegion;
+  velocity: PixelRegion;
+  time: number;
+}
+
+interface ScratchCanvases {
+  mosaicSample: HTMLCanvasElement;
+  mosaicOutput: HTMLCanvasElement;
+  effectBuffer: HTMLCanvasElement;
+}
+
+interface WebcamPerfStats {
+  frames: number;
+  renderTotalMs: number;
+  effectTotalMs: number;
+  detects: number;
+  detectTotalMs: number;
+  lastLogTime: number;
+}
+
 const BLUR_PX = 36;
-const FACE_DETECT_INTERVAL_MS = 150;
+const FACE_DETECT_INTERVAL_MS = 50;
+const FACE_LOST_GRACE_MS = 280;
+const FACE_TRACKING_BLEND = 0.9;
+const FACE_PREDICTION_LIMIT_MS = 180;
+const PERF_LOG_INTERVAL_MS = 2500;
 const SHARPEN_KERNEL = [0, -1, 0, -1, 5, -1, 0, -1, 0];
 
 const MOSAIC_BLOCK_SIZE_BY_STRENGTH: Record<MosaicStrength, number> = {
@@ -96,6 +121,90 @@ function clampRegion(region: PixelRegion, canvas: HTMLCanvasElement): PixelRegio
   return { x, y, width, height };
 }
 
+function drawMirroredVideo(
+  ctx: CanvasRenderingContext2D,
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+) {
+  ctx.save();
+  ctx.translate(canvas.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  ctx.restore();
+}
+
+function clampToCanvas(region: PixelRegion, canvas: HTMLCanvasElement): PixelRegion {
+  const x = Math.max(0, Math.min(canvas.width - 1, region.x));
+  const y = Math.max(0, Math.min(canvas.height - 1, region.y));
+  return {
+    x,
+    y,
+    width: Math.max(1, Math.min(canvas.width - x, region.width)),
+    height: Math.max(1, Math.min(canvas.height - y, region.height)),
+  };
+}
+
+function predictFaceBox(tracked: TrackedFace, now: number, canvas: HTMLCanvasElement): PixelRegion {
+  const elapsed = Math.min(now - tracked.time, FACE_PREDICTION_LIMIT_MS);
+  return clampToCanvas({
+    x: tracked.box.x + tracked.velocity.x * elapsed,
+    y: tracked.box.y + tracked.velocity.y * elapsed,
+    width: tracked.box.width + tracked.velocity.width * elapsed,
+    height: tracked.box.height + tracked.velocity.height * elapsed,
+  }, canvas);
+}
+
+function blendFaceBox(previous: PixelRegion, measured: PixelRegion): PixelRegion {
+  const previousWeight = 1 - FACE_TRACKING_BLEND;
+  return {
+    x: previous.x * previousWeight + measured.x * FACE_TRACKING_BLEND,
+    y: previous.y * previousWeight + measured.y * FACE_TRACKING_BLEND,
+    width: previous.width * previousWeight + measured.width * FACE_TRACKING_BLEND,
+    height: previous.height * previousWeight + measured.height * FACE_TRACKING_BLEND,
+  };
+}
+
+function createScratchCanvases(): ScratchCanvases {
+  return {
+    mosaicSample: document.createElement('canvas'),
+    mosaicOutput: document.createElement('canvas'),
+    effectBuffer: document.createElement('canvas'),
+  };
+}
+
+function resetPerfStats(now: number): WebcamPerfStats {
+  return {
+    frames: 0,
+    renderTotalMs: 0,
+    effectTotalMs: 0,
+    detects: 0,
+    detectTotalMs: 0,
+    lastLogTime: now,
+  };
+}
+
+function recordWebcamPerf(stats: WebcamPerfStats, now: number) {
+  if (now - stats.lastLogTime < PERF_LOG_INTERVAL_MS) return;
+
+  if (import.meta.env.DEV && (stats.frames > 0 || stats.detects > 0)) {
+    console.debug('[FocusEdit webcam pipeline]', {
+      avgRenderMs: stats.frames ? Number((stats.renderTotalMs / stats.frames).toFixed(2)) : 0,
+      avgEffectMs: stats.frames ? Number((stats.effectTotalMs / stats.frames).toFixed(2)) : 0,
+      avgDetectMs: stats.detects ? Number((stats.detectTotalMs / stats.detects).toFixed(2)) : 0,
+      frames: stats.frames,
+      detects: stats.detects,
+    });
+  }
+
+  const nextStats = resetPerfStats(now);
+  stats.frames = nextStats.frames;
+  stats.renderTotalMs = nextStats.renderTotalMs;
+  stats.effectTotalMs = nextStats.effectTotalMs;
+  stats.detects = nextStats.detects;
+  stats.detectTotalMs = nextStats.detectTotalMs;
+  stats.lastLogTime = nextStats.lastLogTime;
+}
+
 function addMaskPath(ctx: CanvasRenderingContext2D, region: PixelRegion, maskShape: MaskShape) {
   const { x, y, width, height } = region;
 
@@ -119,6 +228,7 @@ function sharpenRegion(
   canvas: HTMLCanvasElement,
   region: PixelRegion,
   maskShape: MaskShape,
+  scratch: ScratchCanvases,
 ) {
   const bounded = clampRegion(region, canvas);
   if (!bounded) return;
@@ -158,7 +268,7 @@ function sharpenRegion(
     return;
   }
 
-  const tempCanvas = document.createElement('canvas');
+  const tempCanvas = scratch.effectBuffer;
   const tempCtx = tempCanvas.getContext('2d');
   if (!tempCtx) return;
 
@@ -180,6 +290,7 @@ function pixelateRegion(
   region: PixelRegion,
   blockSize: number,
   maskShape: MaskShape,
+  scratch: ScratchCanvases,
 ) {
   const bounded = clampRegion(region, canvas);
   if (!bounded) return;
@@ -188,7 +299,7 @@ function pixelateRegion(
   const smallWidth = Math.max(1, Math.floor(width / blockSize));
   const smallHeight = Math.max(1, Math.floor(height / blockSize));
 
-  const sampleCanvas = document.createElement('canvas');
+  const sampleCanvas = scratch.mosaicSample;
   const sampleCtx = sampleCanvas.getContext('2d');
   if (!sampleCtx) return;
 
@@ -207,7 +318,7 @@ function pixelateRegion(
     smallHeight,
   );
 
-  const mosaicCanvas = document.createElement('canvas');
+  const mosaicCanvas = scratch.mosaicOutput;
   const mosaicCtx = mosaicCanvas.getContext('2d');
   if (!mosaicCtx) return;
 
@@ -244,12 +355,13 @@ function applyEffect(
   options: {
     mosaicBlockSize: number;
     maskShape: MaskShape;
+    scratch: ScratchCanvases;
   },
 ) {
   const bounded = clampRegion(region, canvas);
   if (!bounded) return;
 
-  const { mosaicBlockSize, maskShape } = options;
+  const { mosaicBlockSize, maskShape, scratch } = options;
 
   if (effect === 'blur') {
     ctx.save();
@@ -257,14 +369,14 @@ function applyEffect(
     addMaskPath(ctx, bounded, maskShape);
     ctx.clip();
     ctx.filter = `blur(${BLUR_PX}px)`;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    drawMirroredVideo(ctx, video, canvas);
     ctx.restore();
   } else if (effect === 'mosaic') {
-    pixelateRegion(ctx, canvas, bounded, mosaicBlockSize, maskShape);
+    pixelateRegion(ctx, canvas, bounded, mosaicBlockSize, maskShape, scratch);
   } else if (effect === 'background') {
     ctx.save();
     ctx.filter = `blur(${BLUR_PX}px)`;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    drawMirroredVideo(ctx, video, canvas);
     ctx.restore();
 
     ctx.save();
@@ -272,10 +384,10 @@ function applyEffect(
     addMaskPath(ctx, bounded, maskShape);
     ctx.clip();
     ctx.filter = 'none';
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    drawMirroredVideo(ctx, video, canvas);
     ctx.restore();
   } else if (effect === 'sharpen') {
-    sharpenRegion(ctx, canvas, bounded, maskShape);
+    sharpenRegion(ctx, canvas, bounded, maskShape, scratch);
   }
 }
 
@@ -287,6 +399,11 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
   const detectTimeoutRef = useRef<number>(0);
   const modelRef = useRef<BlazeFaceModel | null>(null);
   const faceBoxRef = useRef<PixelRegion | null>(null);
+  const trackedFaceRef = useRef<TrackedFace | null>(null);
+  const isFaceDetectingRef = useRef(false);
+  const scratchRef = useRef<ScratchCanvases | null>(null);
+  const perfStatsRef = useRef<WebcamPerfStats>(resetPerfStats(performance.now()));
+  const faceDetectedRef = useRef(false);
   const roiRef = useRef<RoiPercent | null>(null);
   const effectRef = useRef<Effect>('none');
   const targetRef = useRef<Target>('manual');
@@ -311,6 +428,7 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
   const [faceDetected, setFaceDetected] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordedVideo, setRecordedVideo] = useState<{ url: string; size: number } | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
     effectRef.current = effect;
@@ -336,6 +454,13 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
     maskShapeRef.current = maskShape;
   }, [maskShape]);
 
+  const updateFaceDetected = useCallback((nextDetected: boolean) => {
+    if (faceDetectedRef.current === nextDetected) return;
+
+    faceDetectedRef.current = nextDetected;
+    setFaceDetected(nextDetected);
+  }, []);
+
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
@@ -350,12 +475,19 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
     window.clearTimeout(detectTimeoutRef.current);
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    trackedFaceRef.current = null;
+    faceBoxRef.current = null;
+    scratchRef.current = null;
+    isFaceDetectingRef.current = false;
+    faceDetectedRef.current = false;
+    perfStatsRef.current = resetPerfStats(performance.now());
     setIsReady(false);
   }, []);
 
   const drawFrame = useCallback(() => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
+    const frameStart = performance.now();
 
     if (video && canvas && video.readyState >= 2) {
       if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
@@ -367,11 +499,20 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
 
       if (ctx) {
         ctx.filter = 'none';
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        drawMirroredVideo(ctx, video, canvas);
 
         const currentEffect = effectRef.current;
+        let effectMs = 0;
 
         if (currentEffect !== 'none') {
+          const trackedFace = trackedFaceRef.current;
+          if (targetRef.current === 'face' && trackedFace) {
+            const now = performance.now();
+            if (now - trackedFace.time <= FACE_LOST_GRACE_MS) {
+              faceBoxRef.current = predictFaceBox(trackedFace, now, canvas);
+            }
+          }
+
           const region =
             targetRef.current === 'face'
               ? faceBoxRef.current
@@ -380,12 +521,23 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
                 : null;
 
           if (region && region.width > 4 && region.height > 4) {
+            const effectStart = performance.now();
+            if (!scratchRef.current) scratchRef.current = createScratchCanvases();
             applyEffect(ctx, video, canvas, currentEffect, region, {
               mosaicBlockSize: MOSAIC_BLOCK_SIZE_BY_STRENGTH[mosaicStrengthRef.current],
               maskShape: maskShapeRef.current,
+              scratch: scratchRef.current,
             });
+            effectMs = performance.now() - effectStart;
           }
         }
+
+        const stats = perfStatsRef.current;
+        const frameEnd = performance.now();
+        stats.frames += 1;
+        stats.renderTotalMs += frameEnd - frameStart;
+        stats.effectTotalMs += effectMs;
+        recordWebcamPerf(stats, frameEnd);
       }
     }
 
@@ -397,11 +549,23 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
+    if (isFaceDetectingRef.current) {
+      detectTimeoutRef.current = window.setTimeout(runFaceDetectionLoop, FACE_DETECT_INTERVAL_MS);
+      return;
+    }
+
     if (model && video && canvas && video.readyState >= 2 && targetRef.current === 'face' && effectRef.current !== 'none') {
+      isFaceDetectingRef.current = true;
+      const detectStart = performance.now();
       try {
         const predictions = await model.estimateFaces(video, false);
+        const detectEnd = performance.now();
+        const stats = perfStatsRef.current;
+        stats.detects += 1;
+        stats.detectTotalMs += detectEnd - detectStart;
 
         if (predictions.length > 0) {
+          const now = detectEnd;
           const [x1, y1] = predictions[0].topLeft as [number, number];
           const [x2, y2] = predictions[0].bottomRight as [number, number];
 
@@ -413,30 +577,52 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
           const padTop = faceHeight * padding.top;
           const padBottom = faceHeight * padding.bottom;
 
-          const x = Math.max(0, x1 - padX);
-          const y = Math.max(0, y1 - padTop);
+          const rawWidth = faceWidth + padX * 2;
+          const rawX = Math.max(0, x1 - padX);
+          const measured = clampToCanvas({
+            x: canvas.width - rawX - rawWidth,
+            y: Math.max(0, y1 - padTop),
+            width: rawWidth,
+            height: faceHeight + padTop + padBottom,
+          }, canvas);
 
-          faceBoxRef.current = {
-            x,
-            y,
-            width: Math.min(canvas.width - x, faceWidth + padX * 2),
-            height: Math.min(canvas.height - y, faceHeight + padTop + padBottom),
-          };
+          const previous = trackedFaceRef.current;
+          const baseline = previous ? predictFaceBox(previous, now, canvas) : measured;
+          const nextBox = previous ? clampToCanvas(blendFaceBox(baseline, measured), canvas) : measured;
+          const elapsed = previous ? Math.max(1, now - previous.time) : 1;
+          const velocity = previous
+            ? {
+                x: (nextBox.x - previous.box.x) / elapsed,
+                y: (nextBox.y - previous.box.y) / elapsed,
+                width: (nextBox.width - previous.box.width) / elapsed,
+                height: (nextBox.height - previous.box.height) / elapsed,
+              }
+            : { x: 0, y: 0, width: 0, height: 0 };
 
-          setFaceDetected(true);
+          trackedFaceRef.current = { box: nextBox, velocity, time: now };
+          faceBoxRef.current = nextBox;
+
+          updateFaceDetected(true);
         } else {
-          faceBoxRef.current = null;
-          setFaceDetected(false);
+          if (!trackedFaceRef.current || performance.now() - trackedFaceRef.current.time > FACE_LOST_GRACE_MS) {
+            trackedFaceRef.current = null;
+            faceBoxRef.current = null;
+          }
+          updateFaceDetected(false);
         }
       } catch {
         // Ignore transient detection failures, for example when a video frame is not ready yet.
+      } finally {
+        isFaceDetectingRef.current = false;
       }
     } else {
+      trackedFaceRef.current = null;
       faceBoxRef.current = null;
+      updateFaceDetected(false);
     }
 
     detectTimeoutRef.current = window.setTimeout(runFaceDetectionLoop, FACE_DETECT_INTERVAL_MS);
-  }, []);
+  }, [updateFaceDetected]);
 
   const loadFaceModel = useCallback(async () => {
     if (modelRef.current || isModelLoading) return;
@@ -490,7 +676,9 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
       setMosaicStrength('medium');
       setFacePadding('normal');
       setMaskShape('ellipse');
+      faceDetectedRef.current = false;
       setFaceDetected(false);
+      setIsFullscreen(false);
       startCamera();
     } else {
       stopRecording();
@@ -562,6 +750,10 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
     if (nextTarget === 'face') {
       setRoi(null);
       void loadFaceModel();
+    } else {
+      trackedFaceRef.current = null;
+      faceBoxRef.current = null;
+      updateFaceDetected(false);
     }
   };
 
@@ -611,9 +803,9 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
   const showFaceStatus = effect !== 'none' && target === 'face';
 
   return createPortal(
-    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
+    <div className={isFullscreen ? 'fixed inset-0 z-[70] bg-slate-950/95 p-3 sm:p-5' : 'modal-backdrop'} role="presentation" onMouseDown={onClose}>
       <div
-        className="modal-panel max-w-2xl"
+        className={isFullscreen ? 'flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 p-4 shadow-glass' : 'modal-panel max-w-2xl'}
         role="dialog"
         aria-modal="true"
         aria-labelledby="webcam-title"
@@ -625,31 +817,50 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
             <h2 id="webcam-title" className="text-xl font-semibold text-white">Chụp ảnh từ Webcam</h2>
           </div>
 
-          <button
-            className="rounded-xl border border-white/10 p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"
-            onClick={onClose}
-            aria-label="Đóng webcam"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex gap-2">
+            <button
+              className="rounded-xl border border-white/10 p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"
+              onClick={() => setIsFullscreen((value) => !value)}
+              aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Mở toàn màn hình'}
+            >
+              {isFullscreen ? <Minimize2 size={18} /> : <Expand size={18} />}
+            </button>
+
+            <button
+              className="rounded-xl border border-white/10 p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"
+              onClick={onClose}
+              aria-label="Đóng webcam"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        <p className="mt-3 text-sm leading-6 text-slate-300">
+        <p className={`${isFullscreen ? 'hidden' : 'mt-3'} text-sm leading-6 text-slate-300`}>
           Chụp ảnh hoặc quay video trực tiếp từ camera của bạn. Xem trước hiệu ứng làm mờ, mosaic hoặc làm nét theo
           thời gian thực, có thể tự động theo dõi khuôn mặt khi bạn di chuyển.
         </p>
 
-        <div className="relative mt-5 min-h-[240px] overflow-hidden rounded-2xl border border-white/10 bg-slate-950/50">
+        <div className={`relative mt-5 min-h-[240px] overflow-hidden rounded-2xl border border-white/10 bg-slate-950/50 ${isFullscreen ? 'grid flex-1 place-items-center' : ''}`}>
           <video ref={videoRef} className="hidden" muted playsInline />
 
           <canvas
             ref={canvasRef}
-            className={`block w-full ${effect !== 'none' && target === 'manual' ? 'cursor-crosshair' : ''}`}
+            className={`block w-full ${isFullscreen ? 'h-auto max-h-full max-w-full' : ''} ${effect !== 'none' && target === 'manual' ? 'cursor-crosshair' : ''}`}
             onMouseDown={handlePointerDown}
             onMouseMove={handlePointerMove}
             onMouseUp={handlePointerUp}
             onMouseLeave={handlePointerUp}
           />
+
+          <button
+            type="button"
+            className="absolute left-3 top-3 rounded-xl border border-white/10 bg-slate-950/60 p-2 text-slate-200 backdrop-blur transition hover:bg-white/10 hover:text-white"
+            onClick={() => setIsFullscreen((value) => !value)}
+            aria-label={isFullscreen ? 'Thoát toàn màn hình webcam' : 'Mở webcam toàn màn hình'}
+          >
+            {isFullscreen ? <Minimize2 size={18} /> : <Expand size={18} />}
+          </button>
 
           {isRecording && (
             <div className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full border border-rose-300/30 bg-rose-500/20 px-3 py-1 text-xs font-medium text-rose-100">

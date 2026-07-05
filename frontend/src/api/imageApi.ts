@@ -31,6 +31,11 @@ export async function sharpenRegion(payload: ProcessPayload): Promise<ProcessedI
   return response.data;
 }
 
+export async function mosaicRegion(payload: ProcessPayload): Promise<ProcessedImage> {
+  const response = await client.post<ProcessedImage>('/api/images/mosaic-region', payload);
+  return response.data;
+}
+
 export async function blurBackground(payload: ProcessPayload): Promise<ProcessedImage> {
   const response = await client.post<ProcessedImage>('/api/images/blur-background', payload);
   return response.data;

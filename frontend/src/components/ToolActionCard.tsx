@@ -7,13 +7,14 @@ interface ToolActionCardProps {
   disabled: boolean;
   loading: boolean;
   onClick: () => void;
-  accent: 'cyan' | 'violet' | 'blue';
+  accent: 'cyan' | 'violet' | 'amber' | 'blue';
 }
 
 export default function ToolActionCard({ icon: Icon, title, description, disabled, loading, onClick, accent }: ToolActionCardProps) {
   const accents = {
     cyan: 'from-cyan-300/20 to-blue-400/10 text-cyan-200 group-hover:border-cyan-300/40',
     violet: 'from-violet-300/20 to-fuchsia-400/10 text-violet-200 group-hover:border-violet-300/40',
+    amber: 'from-amber-300/20 to-orange-400/10 text-amber-200 group-hover:border-amber-300/40',
     blue: 'from-blue-300/20 to-cyan-400/10 text-blue-200 group-hover:border-blue-300/40',
   };
   return (
