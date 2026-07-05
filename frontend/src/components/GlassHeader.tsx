@@ -20,15 +20,15 @@ export default function GlassHeader({ hasImage, hasResult, onHelp, onReset, onDo
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-semibold tracking-tight">FocusEdit</h1>
-              <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-200">Local</span>
+              <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-200">Cục bộ</span>
             </div>
-            <p className="text-xs text-slate-300 sm:text-sm">Selective Blur &amp; Sharpen Image Tool</p>
+            <p className="text-xs text-slate-300 sm:text-sm">Công cụ làm mờ &amp; làm nét vùng chọn trong ảnh</p>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2 sm:flex">
-          <GlassButton icon={HelpCircle} variant="ghost" onClick={onHelp}>Help</GlassButton>
-          <GlassButton icon={RotateCcw} variant="ghost" disabled={!hasImage} onClick={onReset}>Reset</GlassButton>
-          <GlassButton icon={Download} variant="primary" disabled={!hasResult} onClick={onDownload}>Download</GlassButton>
+          <GlassButton icon={HelpCircle} variant="ghost" onClick={onHelp}>Trợ giúp</GlassButton>
+          <GlassButton icon={RotateCcw} variant="ghost" disabled={!hasImage} onClick={onReset}>Đặt lại</GlassButton>
+          <GlassButton icon={Download} variant="primary" disabled={!hasResult} onClick={onDownload}>Tải xuống</GlassButton>
         </div>
       </div>
     </header>

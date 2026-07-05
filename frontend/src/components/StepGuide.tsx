@@ -1,15 +1,15 @@
 import { Check, Download, MousePointer2, Sparkles, Upload } from 'lucide-react';
 
 const steps = [
-  { label: 'Upload Image', icon: Upload },
-  { label: 'Select Region', icon: MousePointer2 },
-  { label: 'Apply Tool', icon: Sparkles },
-  { label: 'Download Result', icon: Download },
+  { label: 'Tải ảnh lên', icon: Upload },
+  { label: 'Chọn vùng', icon: MousePointer2 },
+  { label: 'Áp dụng công cụ', icon: Sparkles },
+  { label: 'Tải kết quả', icon: Download },
 ];
 
 export default function StepGuide({ activeStep }: { activeStep: number }) {
   return (
-    <nav aria-label="Editing progress" className="glass-card p-3 sm:p-4">
+    <nav aria-label="Tiến trình chỉnh sửa" className="glass-card p-3 sm:p-4">
       <ol className="grid grid-cols-4 gap-2">
         {steps.map(({ label, icon: Icon }, index) => {
           const number = index + 1;

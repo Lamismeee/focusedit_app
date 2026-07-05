@@ -1,6 +1,6 @@
 export async function downloadImage(url: string, filename: string): Promise<void> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error('Unable to download result');
+  if (!response.ok) throw new Error('Không thể tải kết quả xuống');
 
   const objectUrl = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');

@@ -41,7 +41,7 @@ export default function ImageCropSelector({ imageUrl, selectedRegion, onRegionCh
       >
         <img
           src={imageUrl}
-          alt="Original uploaded image; drag to select an editing region"
+          alt="Ảnh gốc đã tải lên; kéo để chọn vùng chỉnh sửa"
           className="block max-h-[520px] max-w-full object-contain"
           ref={imageRef}
           draggable={false}
