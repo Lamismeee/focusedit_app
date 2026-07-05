@@ -25,7 +25,7 @@ def read_image(image_path: Path) -> np.ndarray:
     """Decode an image or raise a clear error when it cannot be read."""
     image = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
     if image is None:
-        raise ValueError("Unable to read image")
+        raise ValueError("Không thể đọc ảnh")
     return image
 
 
@@ -66,4 +66,4 @@ def build_result_filename(prefix: str, source_filename: str) -> str:
 def save_image(image: np.ndarray, result_path: Path) -> None:
     """Encode an OpenCV image and fail if it could not be written."""
     if not cv2.imwrite(str(result_path), image):
-        raise OSError("Unable to save processed image")
+        raise OSError("Không thể lưu ảnh đã xử lý")

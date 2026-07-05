@@ -14,12 +14,12 @@ export default function ProcessingToolsCard({ disabled, processingTool, onTool }
     <GlassCard className="p-5 sm:p-6">
       <div className="mb-5 flex items-center gap-3">
         <span className="section-icon"><Waves size={20} /></span>
-        <div><h2 className="section-title">Processing tools</h2><p className="section-subtitle">Pick one effect for the selected area</p></div>
+        <div><h2 className="section-title">Công cụ xử lý</h2><p className="section-subtitle">Chọn một hiệu ứng cho vùng đã chọn</p></div>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
-        <ToolActionCard icon={Waves} title="Blur Selected Area" description="Soften details only inside your selection." accent="cyan" disabled={disabled} loading={processingTool === 'blur'} onClick={() => onTool('blur')} />
-        <ToolActionCard icon={ScanLine} title="Sharpen Selected Area" description="Increase edge contrast inside your selection." accent="violet" disabled={disabled} loading={processingTool === 'sharpen'} onClick={() => onTool('sharpen')} />
-        <ToolActionCard icon={Focus} title="Blur Background" description="Keep the selection clear and soften everything around it." accent="blue" disabled={disabled} loading={processingTool === 'background'} onClick={() => onTool('background')} />
+        <ToolActionCard icon={Waves} title="Làm mờ vùng chọn" description="Chỉ làm mềm chi tiết bên trong vùng đã chọn." accent="cyan" disabled={disabled} loading={processingTool === 'blur'} onClick={() => onTool('blur')} />
+        <ToolActionCard icon={ScanLine} title="Làm nét vùng chọn" description="Tăng độ tương phản biên bên trong vùng đã chọn." accent="violet" disabled={disabled} loading={processingTool === 'sharpen'} onClick={() => onTool('sharpen')} />
+        <ToolActionCard icon={Focus} title="Làm mờ nền" description="Giữ vùng chọn rõ nét và làm mờ toàn bộ phần xung quanh." accent="blue" disabled={disabled} loading={processingTool === 'background'} onClick={() => onTool('background')} />
       </div>
     </GlassCard>
   );

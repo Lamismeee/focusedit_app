@@ -20,7 +20,7 @@ export default function Modal({
   description,
   children,
   confirmLabel,
-  cancelLabel = 'Cancel',
+  cancelLabel = 'Huỷ',
   confirmVariant = 'primary',
   onClose,
   onConfirm,
@@ -46,7 +46,7 @@ export default function Modal({
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">FocusEdit</p>
             <h2 id="modal-title" className="text-xl font-semibold text-white">{title}</h2>
           </div>
-          <button className="rounded-xl border border-white/10 p-2 text-slate-400 transition hover:bg-white/10 hover:text-white" onClick={onClose} aria-label="Close modal">
+          <button className="rounded-xl border border-white/10 p-2 text-slate-400 transition hover:bg-white/10 hover:text-white" onClick={onClose} aria-label="Đóng hộp thoại">
             <X size={18} />
           </button>
         </div>
@@ -56,10 +56,10 @@ export default function Modal({
           {onConfirm ? (
             <>
               <GlassButton onClick={onClose}>{cancelLabel}</GlassButton>
-              <GlassButton variant={confirmVariant} onClick={onConfirm}>{confirmLabel || 'Confirm'}</GlassButton>
+              <GlassButton variant={confirmVariant} onClick={onConfirm}>{confirmLabel || 'Xác nhận'}</GlassButton>
             </>
           ) : (
-            <GlassButton variant="primary" onClick={onClose}>{confirmLabel || 'Got it'}</GlassButton>
+            <GlassButton variant="primary" onClick={onClose}>{confirmLabel || 'Đã hiểu'}</GlassButton>
           )}
         </div>
       </div>

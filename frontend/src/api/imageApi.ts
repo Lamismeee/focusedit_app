@@ -38,7 +38,7 @@ export async function blurBackground(payload: ProcessPayload): Promise<Processed
 
 export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError<{ message?: string }>(error)) {
-    if (!error.response) return 'Cannot connect to the FocusEdit backend';
+    if (!error.response) return 'Không thể kết nối tới backend của FocusEdit';
     return error.response.data?.message || fallback;
   }
   return fallback;

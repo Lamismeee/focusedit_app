@@ -25,11 +25,11 @@ export default function ImageUploaderCard({ image, isUploading, onUpload, onRemo
   const chooseFile = (file?: File) => {
     if (!file) return;
     if (!VALID_TYPES.includes(file.type)) {
-      onInvalid('Invalid image file. Please choose a JPG, JPEG, or PNG image.');
+      onInvalid('File ảnh không hợp lệ. Vui lòng chọn ảnh JPG, JPEG hoặc PNG.');
       return;
     }
     if (file.size > MAX_SIZE) {
-      onInvalid('Image must be 10 MB or smaller.');
+      onInvalid('Ảnh phải nhỏ hơn hoặc bằng 10 MB.');
       return;
     }
     onUpload(file);
@@ -43,12 +43,12 @@ export default function ImageUploaderCard({ image, isUploading, onUpload, onRemo
 
   return (
     <GlassCard className="relative overflow-hidden p-5 sm:p-6">
-      {isUploading && <LoadingOverlay label="Uploading image..." />}
+      {isUploading && <LoadingOverlay label="Đang tải ảnh lên..." />}
       <div className="mb-5 flex items-center gap-3">
         <span className="section-icon"><ImagePlus size={20} /></span>
         <div>
-          <h2 className="section-title">Upload image</h2>
-          <p className="section-subtitle">JPG or PNG, up to 10 MB</p>
+          <h2 className="section-title">Tải ảnh lên</h2>
+          <p className="section-subtitle">JPG hoặc PNG, tối đa 10 MB</p>
         </div>
       </div>
       <input
@@ -75,10 +75,10 @@ export default function ImageUploaderCard({ image, isUploading, onUpload, onRemo
         >
           <div>
             <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300/20 to-violet-400/20 text-cyan-200 transition group-hover:scale-105"><UploadCloud size={23} /></span>
-            <p className="font-medium text-slate-100">Drop your image here</p>
-            <p className="my-2 text-xs text-slate-500">or</p>
+            <p className="font-medium text-slate-100">Kéo thả ảnh vào đây</p>
+            <p className="my-2 text-xs text-slate-500">hoặc</p>
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <GlassButton variant="primary" icon={ImagePlus} type="button">Choose Image</GlassButton>
+              <GlassButton variant="primary" icon={ImagePlus} type="button">Chọn ảnh</GlassButton>
               <GlassButton
                 icon={Camera}
                 type="button"
@@ -87,22 +87,22 @@ export default function ImageUploaderCard({ image, isUploading, onUpload, onRemo
                   setIsWebcamOpen(true);
                 }}
               >
-                Use Webcam
+                Dùng Webcam
               </GlassButton>
             </div>
           </div>
         </div>
       ) : (
         <div className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 sm:flex-row sm:items-center">
-          <img src={image.imageUrl} alt="Uploaded thumbnail" className="h-20 w-20 rounded-xl border border-white/10 object-cover" />
+          <img src={image.imageUrl} alt="Ảnh thu nhỏ đã tải lên" className="h-20 w-20 rounded-xl border border-white/10 object-cover" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-sm font-medium text-white"><FileImage size={16} className="text-cyan-300" /><span className="truncate">{image.originalName || image.filename}</span></div>
-            <p className="mt-2 text-xs text-slate-400">{formatBytes(image.size || 0)} · Ready to edit</p>
+            <p className="mt-2 text-xs text-slate-400">{formatBytes(image.size || 0)} · Sẵn sàng chỉnh sửa</p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
-            <GlassButton icon={ImagePlus} onClick={() => inputRef.current?.click()}>Change</GlassButton>
+            <GlassButton icon={ImagePlus} onClick={() => inputRef.current?.click()}>Đổi ảnh</GlassButton>
             <GlassButton icon={Camera} onClick={() => setIsWebcamOpen(true)}>Webcam</GlassButton>
-            <GlassButton icon={Trash2} variant="danger" onClick={onRemove}>Remove</GlassButton>
+            <GlassButton icon={Trash2} variant="danger" onClick={onRemove}>Xoá</GlassButton>
           </div>
         </div>
       )}
@@ -119,7 +119,7 @@ export default function ImageUploaderCard({ image, isUploading, onUpload, onRemo
 }
 
 function formatBytes(bytes: number): string {
-  if (!bytes) return 'Unknown size';
+  if (!bytes) return 'Không rõ dung lượng';
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }

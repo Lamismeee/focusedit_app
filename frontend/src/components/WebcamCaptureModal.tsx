@@ -47,33 +47,33 @@ const FACE_PADDING_BY_LEVEL: Record<FacePadding, { x: number; top: number; botto
 };
 
 const EFFECT_LABELS: Record<Effect, string> = {
-  none: 'Off',
-  blur: 'Blur',
+  none: 'Tắt',
+  blur: 'Làm mờ',
   mosaic: 'Mosaic',
-  sharpen: 'Sharpen',
-  background: 'Blur Background',
+  sharpen: 'Làm nét',
+  background: 'Làm mờ nền',
 };
 
 const TARGET_LABELS: Record<Target, string> = {
-  manual: 'Manual selection',
-  face: 'Follow face (portrait)',
+  manual: 'Chọn thủ công',
+  face: 'Theo khuôn mặt (chân dung)',
 };
 
 const MOSAIC_STRENGTH_LABELS: Record<MosaicStrength, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
+  low: 'Thấp',
+  medium: 'Vừa',
+  high: 'Cao',
 };
 
 const FACE_PADDING_LABELS: Record<FacePadding, string> = {
-  tight: 'Tight',
-  normal: 'Normal',
-  wide: 'Wide',
+  tight: 'Sát',
+  normal: 'Vừa',
+  wide: 'Rộng',
 };
 
 const MASK_SHAPE_LABELS: Record<MaskShape, string> = {
-  rectangle: 'Rectangle',
-  ellipse: 'Ellipse',
+  rectangle: 'Chữ nhật',
+  ellipse: 'Hình elip',
 };
 
 function toPixelRegion(roi: RoiPercent, canvas: HTMLCanvasElement): PixelRegion {
@@ -449,7 +449,7 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
       const blazeface = await import('@tensorflow-models/blazeface');
       modelRef.current = await blazeface.load();
     } catch (err) {
-      setModelError(err instanceof Error ? err.message : 'Could not load the face-tracking model.');
+      setModelError(err instanceof Error ? err.message : 'Không thể tải mô hình nhận diện khuôn mặt.');
     } finally {
       setIsModelLoading(false);
     }
@@ -461,7 +461,7 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
 
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error('This browser does not support webcam access.');
+        throw new Error('Trình duyệt này không hỗ trợ truy cập webcam.');
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
@@ -476,7 +476,7 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
       rafRef.current = requestAnimationFrame(drawFrame);
       detectTimeoutRef.current = window.setTimeout(runFaceDetectionLoop, FACE_DETECT_INTERVAL_MS);
     } catch (err) {
-      setCameraError(err instanceof Error ? err.message : 'Unable to access the webcam.');
+      setCameraError(err instanceof Error ? err.message : 'Không thể truy cập webcam.');
     } finally {
       setIsStarting(false);
     }
@@ -622,21 +622,21 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">FocusEdit</p>
-            <h2 id="webcam-title" className="text-xl font-semibold text-white">Capture from Webcam</h2>
+            <h2 id="webcam-title" className="text-xl font-semibold text-white">Chụp ảnh từ Webcam</h2>
           </div>
 
           <button
             className="rounded-xl border border-white/10 p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"
             onClick={onClose}
-            aria-label="Close webcam"
+            aria-label="Đóng webcam"
           >
             <X size={18} />
           </button>
         </div>
 
         <p className="mt-3 text-sm leading-6 text-slate-300">
-          Take a photo or record a video directly from your camera. Preview blur, mosaic, or sharpen in real time,
-          optionally tracking your face automatically as you move.
+          Chụp ảnh hoặc quay video trực tiếp từ camera của bạn. Xem trước hiệu ứng làm mờ, mosaic hoặc làm nét theo
+          thời gian thực, có thể tự động theo dõi khuôn mặt khi bạn di chuyển.
         </p>
 
         <div className="relative mt-5 min-h-[240px] overflow-hidden rounded-2xl border border-white/10 bg-slate-950/50">
@@ -653,13 +653,13 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
 
           {isRecording && (
             <div className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full border border-rose-300/30 bg-rose-500/20 px-3 py-1 text-xs font-medium text-rose-100">
-              <CircleDot size={13} className="animate-pulse text-rose-300" /> Recording
+              <CircleDot size={13} className="animate-pulse text-rose-300" /> Đang quay
             </div>
           )}
 
           {!isReady && (
             <div className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-slate-300">
-              {isStarting ? 'Starting camera...' : cameraError || 'Camera preview will appear here.'}
+              {isStarting ? 'Đang khởi động camera...' : cameraError || 'Hình ảnh từ camera sẽ hiện ở đây.'}
             </div>
           )}
         </div>
@@ -667,12 +667,12 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
         {cameraError && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">
             <span>{cameraError}</span>
-            <GlassButton icon={RefreshCw} onClick={startCamera}>Retry</GlassButton>
+            <GlassButton icon={RefreshCw} onClick={startCamera}>Thử lại</GlassButton>
           </div>
         )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Effect:</span>
+          <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Hiệu ứng:</span>
 
           {(Object.keys(EFFECT_LABELS) as Effect[]).map((mode) => (
             <button
@@ -697,7 +697,7 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
         {effect !== 'none' && (
           <>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Apply to:</span>
+              <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Áp dụng cho:</span>
 
               {(Object.keys(TARGET_LABELS) as Target[]).map((option) => (
                 <button
@@ -714,19 +714,19 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
                 </button>
               ))}
 
-              {showManualHint && <span className="text-xs text-slate-400">Drag on the preview to select a region.</span>}
-              {showFaceStatus && isModelLoading && <span className="text-xs text-slate-400">Loading face-tracking model...</span>}
+              {showManualHint && <span className="text-xs text-slate-400">Kéo chuột trên khung hình để chọn một vùng.</span>}
+              {showFaceStatus && isModelLoading && <span className="text-xs text-slate-400">Đang tải mô hình nhận diện khuôn mặt...</span>}
               {showFaceStatus && modelError && <span className="text-xs text-rose-300">{modelError}</span>}
 
               {showFaceStatus && !isModelLoading && !modelError && (
                 <span className={`text-xs ${faceDetected ? 'text-emerald-300' : 'text-slate-400'}`}>
-                  {faceDetected ? 'Tracking your face' : 'No face detected — center your face in the frame'}
+                  {faceDetected ? 'Đang theo dõi khuôn mặt của bạn' : 'Không phát hiện khuôn mặt — hãy đưa khuôn mặt vào giữa khung hình'}
                 </span>
               )}
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Mask shape:</span>
+              <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Hình dạng vùng che:</span>
 
               {(Object.keys(MASK_SHAPE_LABELS) as MaskShape[]).map((shape) => (
                 <button
@@ -746,7 +746,7 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
 
             {effect === 'mosaic' && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Mosaic strength:</span>
+                <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Mức độ mosaic:</span>
 
                 {(Object.keys(MOSAIC_STRENGTH_LABELS) as MosaicStrength[]).map((level) => (
                   <button
@@ -767,7 +767,7 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
 
             {target === 'face' && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Face padding:</span>
+                <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Đệm biên khuôn mặt:</span>
 
                 {(Object.keys(FACE_PADDING_LABELS) as FacePadding[]).map((level) => (
                   <button
@@ -791,23 +791,23 @@ export default function WebcamCaptureModal({ open, onClose, onCapture }: WebcamC
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2">
             {!isRecording ? (
-              <GlassButton icon={CircleDot} onClick={startRecording} disabled={!isReady}>Start Recording</GlassButton>
+              <GlassButton icon={CircleDot} onClick={startRecording} disabled={!isReady}>Bắt đầu quay</GlassButton>
             ) : (
-              <GlassButton icon={Square} variant="danger" onClick={stopRecording}>Stop Recording</GlassButton>
+              <GlassButton icon={Square} variant="danger" onClick={stopRecording}>Dừng quay</GlassButton>
             )}
 
             {recordedVideo && !isRecording && (
               <GlassButton icon={Download} onClick={handleDownloadRecording}>
-                Download Video ({formatBytes(recordedVideo.size)})
+                Tải video ({formatBytes(recordedVideo.size)})
               </GlassButton>
             )}
           </div>
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <GlassButton onClick={onClose}>Cancel</GlassButton>
+            <GlassButton onClick={onClose}>Huỷ</GlassButton>
 
             <GlassButton icon={Camera} variant="primary" onClick={handleCapture} disabled={!isReady}>
-              Capture Photo
+              Chụp ảnh
             </GlassButton>
           </div>
         </div>

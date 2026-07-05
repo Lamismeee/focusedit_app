@@ -50,9 +50,9 @@ export default function HomePage() {
       setUploadedImage({ ...response, originalName: file.name, size: file.size });
       setSelectedRegion(null);
       setProcessedImage(null);
-      setToast({ type: 'success', message: 'Image uploaded successfully' });
+      setToast({ type: 'success', message: 'Tải ảnh lên thành công' });
     } catch (uploadError) {
-      const message = getApiErrorMessage(uploadError, 'Invalid image file');
+      const message = getApiErrorMessage(uploadError, 'File ảnh không hợp lệ');
       setError(message);
       setToast({ type: 'error', message });
     } finally {
@@ -62,16 +62,16 @@ export default function HomePage() {
 
   const handleInvalidFile = (message: string) => {
     setError(message);
-    setToast({ type: 'error', message: 'Invalid image file' });
+    setToast({ type: 'error', message: 'File ảnh không hợp lệ' });
   };
 
   const askForTool = (tool: ToolType) => {
     if (!uploadedImage) {
-      setToast({ type: 'error', message: 'Please upload an image first' });
+      setToast({ type: 'error', message: 'Vui lòng tải ảnh lên trước' });
       return;
     }
     if (!selectedRegion) {
-      setToast({ type: 'error', message: 'Please select a region before processing' });
+      setToast({ type: 'error', message: 'Vui lòng chọn một vùng trước khi xử lý' });
       return;
     }
     setActiveModal(tool);
@@ -88,11 +88,11 @@ export default function HomePage() {
       const processor = tool === 'blur' ? blurRegion : tool === 'sharpen' ? sharpenRegion : blurBackground;
       const result = await processor(payload);
       setProcessedImage(result);
-      setToast({ type: 'success', message: 'Image processed successfully' });
+      setToast({ type: 'success', message: 'Xử lý ảnh thành công' });
     } catch (processingError) {
-      const message = getApiErrorMessage(processingError, 'Something went wrong while processing the image');
+      const message = getApiErrorMessage(processingError, 'Đã xảy ra lỗi khi xử lý ảnh');
       setError(message);
-      setToast({ type: 'error', message: 'Something went wrong while processing the image' });
+      setToast({ type: 'error', message: 'Đã xảy ra lỗi khi xử lý ảnh' });
     } finally {
       setIsProcessing(false);
       setProcessingTool(null);
@@ -101,12 +101,12 @@ export default function HomePage() {
 
   const handleDownload = async () => {
     if (!processedImage) return;
-    setToast({ type: 'info', message: 'Preparing download...' });
+    setToast({ type: 'info', message: 'Đang chuẩn bị tải xuống...' });
     try {
       await downloadImage(processedImage.resultUrl, processedImage.resultFilename);
-      setToast({ type: 'success', message: 'Result downloaded successfully' });
+      setToast({ type: 'success', message: 'Tải kết quả xuống thành công' });
     } catch {
-      setToast({ type: 'error', message: 'Unable to download the processed image' });
+      setToast({ type: 'error', message: 'Không thể tải ảnh đã xử lý xuống' });
     }
   };
 
@@ -115,7 +115,7 @@ export default function HomePage() {
     setSelectedRegion(null);
     setError(null);
     closeModal();
-    setToast({ type: 'info', message: 'Image reset to original' });
+    setToast({ type: 'info', message: 'Đã đặt lại về ảnh gốc' });
   };
 
   const clearEverything = () => {
@@ -152,22 +152,22 @@ export default function HomePage() {
       <Footer />
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
 
-      <Modal open={activeModal === 'help'} title="How to use FocusEdit" onClose={closeModal} confirmLabel="Got it">
+      <Modal open={activeModal === 'help'} title="Cách sử dụng FocusEdit" onClose={closeModal} confirmLabel="Đã hiểu">
         <ol className="space-y-3">
-          {['Upload an image from your computer.', 'Drag on the image to select a rectangular region.', 'Choose Blur, Sharpen, or Blur Background.', 'Preview the processed image.', 'Download the final result.'].map((text, index) => (
+          {['Tải ảnh lên từ máy tính của bạn.', 'Kéo trên ảnh để chọn một vùng hình chữ nhật.', 'Chọn Blur (làm mờ), Sharpen (làm nét) hoặc Blur Background (làm mờ nền).', 'Xem trước ảnh đã xử lý.', 'Tải xuống kết quả cuối cùng.'].map((text, index) => (
             <li key={text} className="flex items-center gap-3 text-sm text-slate-300"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-cyan-300/10 text-xs font-semibold text-cyan-200">{index + 1}</span>{text}</li>
           ))}
         </ol>
       </Modal>
-      <Modal open={activeModal === 'reset'} title="Reset image?" description="This will clear the processed result and return to the original image." confirmLabel="Reset Image" onClose={closeModal} onConfirm={resetResult} />
-      <Modal open={activeModal === 'remove'} title="Remove uploaded image?" description="This action will remove the current image and clear all results." confirmLabel="Remove Image" confirmVariant="danger" onClose={closeModal} onConfirm={clearEverything} />
-      <Modal open={activeModal === 'clear'} title="Clear selected region?" description="You can select another region after clearing this one." confirmLabel="Clear" onClose={closeModal} onConfirm={clearSelection} />
-      <Modal open={activeModal === 'blur'} title="Blur selected area?" description="Only the selected region will be blurred. The rest of the image will remain unchanged." confirmLabel="Apply Blur" onClose={closeModal} onConfirm={() => processImage('blur')} />
-      <Modal open={activeModal === 'sharpen'} title="Sharpen selected area?" description="The selected region will become clearer and sharper while the rest of the image stays unchanged." confirmLabel="Apply Sharpen" onClose={closeModal} onConfirm={() => processImage('sharpen')} />
-      <Modal open={activeModal === 'background'} title="Blur background?" description="The selected region will stay clear, while the surrounding background will be blurred." confirmLabel="Apply Background Blur" onClose={closeModal} onConfirm={() => processImage('background')} />
-      <Modal open={activeModal === 'another'} title="Start with another image?" description="This will remove the current image, selected region, and processed result." confirmLabel="Start New" confirmVariant="danger" onClose={closeModal} onConfirm={clearEverything} />
-      <Modal open={activeModal === 'preview'} title="Processed Image Preview" cancelLabel="Close" confirmLabel="Download Result" onClose={closeModal} onConfirm={handleDownload}>
-        {processedImage ? <img src={processedImage.resultUrl} alt="Large processed preview" className="max-h-[65vh] w-full rounded-2xl border border-white/10 bg-slate-950/40 object-contain" /> : <div className="grid min-h-48 place-items-center text-slate-400"><ImageIcon size={32} /></div>}
+      <Modal open={activeModal === 'reset'} title="Đặt lại ảnh?" description="Thao tác này sẽ xoá kết quả đã xử lý và quay về ảnh gốc." confirmLabel="Đặt lại ảnh" onClose={closeModal} onConfirm={resetResult} />
+      <Modal open={activeModal === 'remove'} title="Xoá ảnh đã tải lên?" description="Thao tác này sẽ xoá ảnh hiện tại và toàn bộ kết quả liên quan." confirmLabel="Xoá ảnh" confirmVariant="danger" onClose={closeModal} onConfirm={clearEverything} />
+      <Modal open={activeModal === 'clear'} title="Xoá vùng đã chọn?" description="Bạn có thể chọn vùng khác sau khi xoá vùng này." confirmLabel="Xoá" onClose={closeModal} onConfirm={clearSelection} />
+      <Modal open={activeModal === 'blur'} title="Làm mờ vùng đã chọn?" description="Chỉ vùng đã chọn sẽ bị làm mờ. Phần còn lại của ảnh sẽ giữ nguyên." confirmLabel="Áp dụng làm mờ" onClose={closeModal} onConfirm={() => processImage('blur')} />
+      <Modal open={activeModal === 'sharpen'} title="Làm nét vùng đã chọn?" description="Vùng đã chọn sẽ rõ nét hơn trong khi phần còn lại của ảnh giữ nguyên." confirmLabel="Áp dụng làm nét" onClose={closeModal} onConfirm={() => processImage('sharpen')} />
+      <Modal open={activeModal === 'background'} title="Làm mờ nền?" description="Vùng đã chọn sẽ giữ rõ nét, trong khi phần nền xung quanh sẽ bị làm mờ." confirmLabel="Áp dụng làm mờ nền" onClose={closeModal} onConfirm={() => processImage('background')} />
+      <Modal open={activeModal === 'another'} title="Bắt đầu với ảnh khác?" description="Thao tác này sẽ xoá ảnh hiện tại, vùng đã chọn và kết quả đã xử lý." confirmLabel="Bắt đầu mới" confirmVariant="danger" onClose={closeModal} onConfirm={clearEverything} />
+      <Modal open={activeModal === 'preview'} title="Xem trước ảnh đã xử lý" cancelLabel="Đóng" confirmLabel="Tải kết quả" onClose={closeModal} onConfirm={handleDownload}>
+        {processedImage ? <img src={processedImage.resultUrl} alt="Xem trước ảnh đã xử lý cỡ lớn" className="max-h-[65vh] w-full rounded-2xl border border-white/10 bg-slate-950/40 object-contain" /> : <div className="grid min-h-48 place-items-center text-slate-400"><ImageIcon size={32} /></div>}
       </Modal>
     </LiquidBackground>
   );

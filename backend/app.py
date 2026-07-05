@@ -36,15 +36,15 @@ def create_app() -> Flask:
 
     @app.errorhandler(RequestEntityTooLarge)
     def handle_file_too_large(_error: RequestEntityTooLarge):
-        return jsonify(success=False, message="Image must be 10 MB or smaller"), 413
+        return jsonify(success=False, message="Ảnh phải nhỏ hơn hoặc bằng 10 MB"), 413
 
     @app.errorhandler(404)
     def handle_not_found(_error):
-        return jsonify(success=False, message="Resource not found"), 404
+        return jsonify(success=False, message="Không tìm thấy tài nguyên"), 404
 
     @app.errorhandler(500)
     def handle_server_error(_error):
-        return jsonify(success=False, message="Internal server error"), 500
+        return jsonify(success=False, message="Lỗi máy chủ nội bộ"), 500
 
     return app
 
